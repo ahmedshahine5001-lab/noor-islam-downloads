@@ -1,0 +1,37 @@
+name: Prepare Noor Islam 1.2.7 public downloads draft
+on:
+  push:
+    branches: [prepare/public-v1.2.7]
+    paths: [.github/workflows/prepare-noor-127.yml]
+permissions:
+  contents: write
+concurrency:
+  group: prepare-noor-public-127
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.repository == 'ahmedshahine5001-lab/noor-islam-downloads'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ahmedshahine5001-lab/noor-islam-downloads
+    steps:
+      - name: Create a draft for the signed public APK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          existing="$(gh api "repos/$GH_REPO/releases" --paginate --jq '.[] | select(.tag_name == "v1.2.7") | .id')"
+          if [[ -n "$existing" ]]; then
+            printf 'An existing release or draft already uses v1.2.7; leaving it unchanged.\n'
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/noor-release-notes.md" <<'EOF'
+          نسخة الجمهور الرسمية الموقّعة لأندرويد. تتصل بخادم المحتوى النشط لموقع نور الإسلام ولا تتضمن لوحة الإدارة.
+          
+          الملف الرسمي: `noor-islam-1.2.7-store.apk`
+          
+          [سياسة الخصوصية](https://noor-islam-31h.pages.dev/app-privacy)
+          EOF
+          printf '%s  %s\n' '2f29901a673bfd3ff526c12037d407b650f2b72b87f7d74385e7e70a66110403' 'noor-islam-1.2.7-store.apk' > "$RUNNER_TEMP/noor-islam-1.2.7-store.apk.sha256"
+          gh release create v1.2.7 "$RUNNER_TEMP/noor-islam-1.2.7-store.apk.sha256" --draft --target main --title 'نور الإسلام 1.2.7' --notes-file "$RUNNER_TEMP/noor-release-notes.md"

@@ -1,0 +1,34 @@
+name: Publish verified Noor Islam 1.2.7 public APK
+on:
+  push:
+    branches: [prepare/public-v1.2.7]
+    paths: [.github/workflows/publish-noor-127.yml]
+permissions:
+  contents: write
+concurrency:
+  group: prepare-noor-public-127
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ahmedshahine5001-lab/noor-islam-downloads'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ahmedshahine5001-lab/noor-islam-downloads
+    steps:
+      - name: Verify the exact uploaded public APK, then publish its existing draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GH_REPO/releases/469538007"
+          gh api "$endpoint" | jq -e '
+            .tag_name == "v1.2.7" and .target_commitish == "main" and
+            ((.assets | map(.name) | sort) == ["noor-islam-1.2.7-store.apk","noor-islam-1.2.7-store.apk.sha256"]) and
+            any(.assets[]; .name == "noor-islam-1.2.7-store.apk" and .id == 833388197 and .size == 67705314 and .state == "uploaded" and .digest == "sha256:2f29901a673bfd3ff526c12037d407b650f2b72b87f7d74385e7e70a66110403") and
+            any(.assets[]; .name == "noor-islam-1.2.7-store.apk.sha256" and .size == 93 and .state == "uploaded" and .digest == "sha256:9f688f24c3d1da83ff687f6814cc066dc14ebd889f52bdbc657de8bd94ed14d1")
+          ' >/dev/null
+          if [[ "$(gh api "$endpoint" --jq .draft)" == "true" ]]; then
+            gh api --method PATCH "$endpoint" -F draft=false -f make_latest=true | jq -e '.draft == false and .tag_name == "v1.2.7"' >/dev/null
+          fi
+          gh api "$endpoint" --jq '.assets[] | select(.name == "noor-islam-1.2.7-store.apk") | .browser_download_url'

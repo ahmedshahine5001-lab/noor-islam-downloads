@@ -1,0 +1,29 @@
+name: Add official artwork to Noor Islam download release
+on:
+  push:
+    branches: [prepare/public-v1.2.7]
+    paths: [.github/workflows/cover-noor-127.yml]
+permissions:
+  contents: write
+jobs:
+  cover:
+    if: github.repository == 'ahmedshahine5001-lab/noor-islam-downloads'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ahmedshahine5001-lab/noor-islam-downloads
+    steps:
+      - name: Add the approved cover to existing public release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GH_REPO/releases/469538007"
+          release="$(gh api "$endpoint")"
+          jq -e '.tag_name=="v1.2.7" and .draft==false and any(.assets[]; .name=="noor-islam-1.2.7-store.apk" and .digest=="sha256:2f29901a673bfd3ff526c12037d407b650f2b72b87f7d74385e7e70a66110403")' <<<"$release" >/dev/null
+          body="$(jq -r '.body // ""' <<<"$release")"
+          cover='![غلاف تطبيق نور الإسلام](https://img.itch.zone/aW1nLzMzMzAwMzQxLnBuZw==/original/q4dzs%2B.png)'
+          if [[ "$body" != *"$cover"* ]]; then
+            printf '%s\n\n%s\n' "$cover" "$body" > "$RUNNER_TEMP/notes.md"
+            gh api --method PATCH "$endpoint" -f "body=$(cat "$RUNNER_TEMP/notes.md")" --jq '.html_url'
+          fi
